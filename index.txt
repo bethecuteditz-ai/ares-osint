@@ -581,7 +581,7 @@ body { background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; 
       <div id="radio-list"></div>
     </div>
 
-    <!-- NOTES / JOURNAL TAB (logic lives in ares-extras-3.js) -->
+    <!-- NOTES / JOURNAL TAB -->
     <div class="panel-view" data-view="journal">
       <div class="field-row">
         <input type="text" class="field-input" id="journal-input" placeholder="Add an analyst note..." />
@@ -638,38 +638,17 @@ body { background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; 
   <div id="cr-grid"></div>
 </div>
 
+<!-- Core Engine & UI Modules (Eager Loading) -->
 <script type="module" src="./globe.js"></script>
-<script type="module" src="./flights.js"></script>
-<script type="module" src="./ships.js"></script>
-<script type="module" src="./satellites.js"></script>
-<script type="module" src="./earthquakes.js"></script>
-<script type="module" src="./fires.js"></script>
-<script type="module" src="./conflict-layer.js"></script>
-<script type="module" src="./weather-layer.js"></script>
-<script type="module" src="./wind-layer.js"></script>
-<script type="module" src="./airquality-layer.js"></script>
-<script type="module" src="./cctv-layer.js"></script>
-<script type="module" src="./country-panel.js"></script>
 <script type="module" src="./shaders.js"></script>
 <script type="module" src="./ui.js"></script>
-<script type="module" src="./gemini-dashboard.js"></script>
-<script type="module" src="./icons.js"></script>
-<script type="module" src="./travel-agent.js"></script>
-<script type="module" src="./voice-ai.js"></script>
-<script type="module" src="./infrastructure-layer.js"></script>
-<script type="module" src="./space-layer.js"></script>
-<script type="module" src="./ocean-layer.js"></script>
-<script type="module" src="./crypto-intel.js"></script>
-<script type="module" src="./population-layer.js"></script>
-<script type="module" src="./ares-extras.js"></script>
-<script type="module" src="./ares-extras-2.js"></script>
-<script type="module" src="./ares-extras-3.js"></script>
-<script type="module" src="./ares-extras-4.js"></script>
-<script type="module" src="./ares-extras-5.js"></script>
-<script type="module" src="./ares-extras-6.js"></script>
-<script type="module" src="./ares-extras-7.js"></script>
 <script type="module" src="./ares-tools.js"></script>
 <script type="module" src="./geofence.js"></script>
+<script type="module" src="./command-palette.js"></script>
+<script type="module" src="./context-menu.js"></script>
+<script type="module" src="./side-drawers.js"></script>
+
+<!-- Dynamic Lazy Loader (Loads layer & extra modules on toggle) -->
 <script type="module" src="./boot.js"></script>
 </body>
 </html>
