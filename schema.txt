@@ -1,0 +1,73 @@
+create extension if not exists cube;
+create extension if not exists earthdistance;
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+create table events (
+  id uuid primary key default gen_random_uuid(),
+  event_type text not null,
+  source text not null,
+  lat double precision not null,
+  lon double precision not null,
+  occurred_at timestamptz not null,
+  recorded_at timestamptz not null default now(),
+  severity smallint,
+  metadata jsonb not null default '{}'::jsonb,
+  archived boolean not null default false
+);
+create index idx_events_type_time on events (event_type, occurred_at desc);
+create index idx_events_source on events (source);
+create index idx_events_metadata on events using gin (metadata);
+
+create table flight_states (
+  icao24 text primary key,
+  callsign text, lat double precision, lon double precision,
+  altitude_m double precision, velocity_ms double precision, heading double precision,
+  squawk text, is_military boolean default false, emergency boolean default false,
+  last_seen timestamptz not null default now()
+);
+create index idx_flight_last_seen on flight_states (last_seen);
+
+create table vessel_states (
+  mmsi text primary key, name text, lat double precision, lon double precision,
+  heading double precision, last_seen timestamptz not null default now(),
+  last_gap_start timestamptz, last_gap_end timestamptz, flagged_dark boolean default false
+);
+
+create table event_rollups (
+  id uuid primary key default gen_random_uuid(),
+  event_type text not null, rollup_date date not null, region text,
+  count integer not null, avg_severity numeric, created_at timestamptz default now(),
+  unique (event_type, rollup_date, region)
+);
+
+create or replace function archive_old_events(days_to_keep integer default 30)
+returns void as $$
+begin
+  insert into event_rollups (event_type, rollup_date, region, count, avg_severity)
+  select event_type, occurred_at::date, substring(metadata->>'geohash', 1, 4), count(*), avg(severity)
+  from events where occurred_at < now() - (days_to_keep || ' days')::interval and archived = false
+  group by event_type, occurred_at::date, substring(metadata->>'geohash', 1, 4)
+  on conflict (event_type, rollup_date, region) do update set count = event_rollups.count + excluded.count;
+  update events set archived = true where occurred_at < now() - (days_to_keep || ' days')::interval and archived = false;
+end;
+$$ language plpgsql;
+
+create table cameras (
+  id text primary key, name text not null, lat double precision not null, lon double precision not null,
+  category text not null, source text not null, stream_url text, image_url text,
+  status text not null default 'unknown', consecutive_failures smallint not null default 0,
+  last_checked timestamptz not null default now()
+);
+create index idx_cameras_category on cameras (category);
+create index idx_cameras_status on cameras (status);
+
+alter table events enable row level security;
+alter table flight_states enable row level security;
+alter table vessel_states enable row level security;
+alter table cameras enable row level security;
+
+create policy "public read events" on events for select using (true);
+create policy "public read flights" on flight_states for select using (true);
+create policy "public read vessels" on vessel_states for select using (true);
+create policy "public read cameras" on cameras for select using (true);

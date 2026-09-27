@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ARES // Global Intelligence Platform</title>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+<link href="https://cesium.com/downloads/cesiumjs/releases/1.120/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cesium.com/downloads/cesiumjs/releases/1.120/Build/Cesium/Cesium.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
+<style>
+:root {
+  --bg: #060608;
+  --surface: #0c0c10;
+  --surface2: #111116;
+  --surface3: #16161c;
+  --border: #1e1e28;
+  --border2: #2a2a38;
+  --blue: #4facde;
+  --blue-dim: #2a5a7a;
+  --amber: #d4924a;
+  --amber-dim: #7a4a20;
+  --green: #4aad6f;
+  --red: #cc4444;
+  --purple: #7a5aad;
+  --text: #c8c8d8;
+  --text-dim: #606070;
+  --text-bright: #e8e8f0;
+  --glow-blue: rgba(79,172,222,0.15);
+  --glow-amber: rgba(212,146,74,0.15);
+}
+
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; overflow:hidden; font-size:12px; }
+::-webkit-scrollbar { width:4px; }
+::-webkit-scrollbar-track { background:var(--surface); }
+::-webkit-scrollbar-thumb { background:var(--border2); border-radius:2px; }
+
+#cesiumContainer { position:absolute; inset:0; }
+.cesium-viewer-toolbar, .cesium-viewer-bottom, .cesium-infoBox, .cesium-selectionIndicator { display:none !important; }
+
+#topbar {
+  position:fixed; top:0; left:0; right:0; height:44px;
+  background:rgba(6,6,8,0.92); backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border); z-index:100;
+  display:flex; align-items:center; gap:0;
+}
+#topbar .logo {
+  width:220px; padding:0 20px; display:flex; align-items:center; gap:10px;
+  border-right:1px solid var(--border); height:100%;
+}
+#topbar .logo-text { font-family:'JetBrains Mono',monospace; font-size:15px; font-weight:600; color:var(--blue); letter-spacing:3px; }
+#topbar .logo-sub { font-size:9px; color:var(--text-dim); letter-spacing:2px; line-height:1; margin-top:2px; }
+#topbar .status-pills { display:flex; align-items:center; gap:1px; padding:0 16px; flex:1; }
+.status-pill {
+  display:flex; align-items:center; gap:6px; padding:5px 12px;
+  background:var(--surface); border:1px solid var(--border); border-radius:4px;
+  cursor:pointer; transition:all 0.15s; margin-right:4px;
+}
+.status-pill:hover { border-color:var(--blue); background:var(--glow-blue); }
+.status-pill .pill-dot { width:6px; height:6px; border-radius:50%; background:var(--text-dim); }
+.status-pill .pill-dot.live { background:var(--green); box-shadow:0 0 6px var(--green); animation:blink 2s infinite; }
+.status-pill .pill-val { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text-bright); font-weight:500; }
+.status-pill .pill-label { font-size:9px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+#topbar .top-actions { display:flex; align-items:center; gap:4px; padding:0 12px; border-left:1px solid var(--border); }
+.top-btn {
+  background:none; border:1px solid var(--border); color:var(--text-dim);
+  padding:5px 10px; border-radius:4px; cursor:pointer; font-size:10px;
+  font-family:'JetBrains Mono',monospace; transition:all 0.15s; white-space:nowrap;
+}
+.top-btn:hover { color:var(--blue); border-color:var(--blue); background:var(--glow-blue); }
+.top-btn.active { color:var(--amber); border-color:var(--amber); background:var(--glow-amber); }
+
+#left-panel {
+  position:fixed; top:44px; left:0; bottom:36px; width:220px;
+  background:rgba(6,6,8,0.93); backdrop-filter:blur(20px);
+  border-right:1px solid var(--border); z-index:50; overflow-y:auto;
+  display:flex; flex-direction:column;
+}
+.panel-section { border-bottom:1px solid var(--border); }
+.panel-section-header {
+  padding:10px 14px 6px; font-size:9px; text-transform:uppercase;
+  letter-spacing:1.5px; color:var(--text-dim); font-weight:500;
+}
+.layer-item {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:7px 14px; cursor:pointer; transition:background 0.1s; gap:8px;
+}
+.layer-item:hover { background:var(--glow-blue); }
+.layer-item .li-icon { font-size:12px; width:16px; text-align:center; flex-shrink:0; }
+.layer-item .li-name { flex:1; font-size:11px; color:var(--text); }
+.layer-item .li-count { font-size:9px; color:var(--text-dim); font-family:'JetBrains Mono',monospace; }
+.layer-item .li-toggle {
+  width:28px; height:15px; border-radius:8px; background:var(--border2);
+  position:relative; transition:background 0.2s; flex-shrink:0;
+}
+.layer-item .li-toggle::after {
+  content:''; position:absolute; top:2px; left:2px; width:11px; height:11px;
+  border-radius:50%; background:var(--text-dim); transition:all 0.2s;
+}
+.layer-item.active .li-toggle { background:var(--blue); }
+.layer-item.active .li-toggle::after { left:15px; background:#fff; }
+.layer-item.active .li-name { color:var(--text-bright); }
+
+#right-panel {
+  position:fixed; top:44px; right:0; bottom:36px; width:300px;
+  background:rgba(6,6,8,0.93); backdrop-filter:blur(20px);
+  border-left:1px solid var(--border); z-index:50;
+  display:flex; flex-direction:column;
+}
+#panel-tabs {
+  display:flex; border-bottom:1px solid var(--border); flex-shrink:0;
+  overflow-x:auto; scrollbar-width:none;
+}
+#panel-tabs::-webkit-scrollbar { display:none; }
+.panel-tab {
+  padding:10px 14px; font-size:10px; color:var(--text-dim); cursor:pointer;
+  border-bottom:2px solid transparent; white-space:nowrap; transition:all 0.15s;
+  font-family:'JetBrains Mono',monospace; letter-spacing:0.5px;
+}
+.panel-tab:hover { color:var(--text); }
+.panel-tab.active { color:var(--amber); border-bottom-color:var(--amber); }
+#panel-body { flex:1; overflow-y:auto; }
+.panel-view { display:none; padding:12px; }
+.panel-view.active { display:block; }
+
+#bottombar {
+  position:fixed; bottom:0; left:220px; right:300px; height:36px;
+  background:rgba(6,6,8,0.95); backdrop-filter:blur(20px);
+  border-top:1px solid var(--border); z-index:100;
+  display:flex; align-items:center; justify-content:space-between; padding:0 16px;
+}
+.bb-section { display:flex; align-items:center; gap:10px; }
+.bb-label { font-size:9px; color:var(--text-dim); text-transform:uppercase; letter-spacing:1px; }
+.bb-btn { background:none; border:1px solid var(--border); color:var(--text-dim); padding:4px 8px; border-radius:3px; cursor:pointer; font-size:10px; font-family:'JetBrains Mono',monospace; transition:all 0.12s; }
+.bb-btn:hover { color:var(--blue); border-color:var(--blue); }
+.bb-shader-label { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--blue); min-width:100px; text-align:center; }
+#bb-time { font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--text-dim); }
+#bb-coords { font-family:'JetBrains Mono',monospace; font-size:9px; color:var(--text-dim); }
+
+.field-row { display:flex; gap:6px; margin-bottom:8px; }
+.field-input {
+  flex:1; background:var(--surface2); border:1px solid var(--border);
+  border-radius:4px; padding:7px 10px; color:var(--text-bright); font-size:11px;
+  font-family:'Inter',sans-serif; transition:border-color 0.15s;
+}
+.field-input:focus { outline:none; border-color:var(--blue); }
+.field-input::placeholder { color:var(--text-dim); }
+.field-btn {
+  background:var(--blue); border:none; border-radius:4px; padding:7px 12px;
+  font-size:10px; color:#060608; font-weight:600; cursor:pointer;
+  font-family:'JetBrains Mono',monospace; transition:opacity 0.15s; white-space:nowrap;
+}
+.field-btn:hover { opacity:0.85; }
+.field-btn.secondary { background:var(--surface2); border:1px solid var(--border); color:var(--text-dim); font-weight:400; }
+
+.stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px; }
+.stat-card { background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:10px 12px; }
+.stat-card .sc-val { font-family:'JetBrains Mono',monospace; font-size:18px; color:var(--text-bright); font-weight:500; }
+.stat-card .sc-label { font-size:9px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.5px; margin-top:2px; }
+
+.alert-item { padding:7px 10px; border-left:2px solid var(--amber); background:var(--surface2); border-radius:0 4px 4px 0; margin-bottom:4px; font-size:10px; line-height:1.4; }
+.alert-item.critical { border-left-color:var(--red); background:rgba(204,68,68,0.06); color:#e08888; }
+.alert-item .ai-time { color:var(--text-dim); font-size:9px; font-family:'JetBrains Mono',monospace; }
+
+.news-card { background:var(--surface2); border:1px solid var(--border); border-radius:6px; margin-bottom:8px; overflow:hidden; cursor:pointer; transition:border-color 0.15s; }
+.news-card:hover { border-color:var(--blue); }
+.news-card img { width:100%; height:80px; object-fit:cover; display:block; }
+.news-card .nc-body { padding:8px 10px; }
+.news-card .nc-title { font-size:11px; line-height:1.4; color:var(--text-bright); margin-bottom:4px; }
+.news-card .nc-meta { font-size:9px; color:var(--text-dim); display:flex; justify-content:space-between; }
+
+.chat-messages { min-height:120px; max-height:280px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; margin-bottom:8px; }
+.msg { padding:8px 11px; border-radius:6px; font-size:11px; line-height:1.5; max-width:95%; word-break:break-word; }
+.msg.user { background:rgba(79,172,222,0.1); border:1px solid rgba(79,172,222,0.2); align-self:flex-end; color:var(--text-bright); }
+.msg.ai { background:var(--surface2); border:1px solid var(--border); align-self:flex-start; }
+.msg.thinking { color:var(--text-dim); font-style:italic; background:var(--surface2); border:1px solid var(--border); align-self:flex-start; }
+
+.quick-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-bottom:10px; }
+.quick-btn { background:var(--surface2); border:1px solid var(--border); color:var(--text-dim); border-radius:4px; padding:7px 8px; font-size:10px; cursor:pointer; transition:all 0.12s; text-align:left; line-height:1.3; }
+.quick-btn:hover { border-color:var(--blue); color:var(--blue); background:var(--glow-blue); }
+
+.wx-hero { text-align:center; padding:16px 0 12px; }
+.wx-icon { font-size:42px; margin-bottom:6px; }
+.wx-temp { font-family:'JetBrains Mono',monospace; font-size:32px; color:var(--text-bright); font-weight:500; }
+.wx-desc { font-size:11px; color:var(--text-dim); margin-top:4px; }
+.wx-row { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border); font-size:11px; }
+.wx-row span:first-child { color:var(--text-dim); }
+.wx-row span:last-child { font-family:'JetBrains Mono',monospace; color:var(--text-bright); }
+
+.cctv-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+.cctv-thumb { background:#000; border-radius:4px; overflow:hidden; position:relative; cursor:pointer; border:1px solid var(--border); aspect-ratio:16/9; }
+.cctv-thumb:hover { border-color:var(--blue); }
+.cctv-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+.cctv-thumb .ct-label { position:absolute; bottom:0; left:0; right:0; background:linear-gradient(transparent,rgba(0,0,0,0.9)); padding:14px 6px 5px; font-size:9px; }
+.cctv-thumb .ct-live { position:absolute; top:4px; right:4px; background:rgba(0,0,0,0.7); color:var(--green); font-size:8px; padding:2px 5px; border-radius:2px; font-family:'JetBrains Mono',monospace; }
+
+.osint-result { background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:12px; }
+.osint-result .or-title { color:var(--blue); font-family:'JetBrains Mono',monospace; font-size:11px; margin-bottom:8px; }
+.osint-result .or-body { font-size:11px; line-height:1.6; white-space:pre-wrap; }
+
+.popup-card {
+  position:fixed; z-index:400;
+  background:rgba(6,6,8,0.97); border:1px solid var(--border2);
+  border-radius:10px; backdrop-filter:blur(20px);
+  box-shadow:0 20px 60px rgba(0,0,0,0.8), 0 0 0 1px rgba(79,172,222,0.1);
+  color:var(--text); font-family:'JetBrains Mono',monospace;
+  overflow:hidden; width:380px;
+}
+.popup-header { padding:12px 14px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+.popup-header .ph-title { font-size:13px; color:var(--text-bright); font-weight:500; }
+.popup-close { background:none; border:none; color:var(--text-dim); cursor:pointer; font-size:16px; padding:0 4px; transition:color 0.12s; }
+.popup-close:hover { color:var(--red); }
+.popup-body { padding:14px; }
+.info-row { display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid var(--border); font-size:11px; }
+.info-row .ir-label { color:var(--text-dim); }
+.info-row .ir-val { color:var(--text-bright); }
+
+#control-room {
+  position:fixed; inset:0; background:#02020a; z-index:600;
+  display:none; flex-direction:column; font-family:'JetBrains Mono',monospace;
+}
+#control-room.open { display:flex; }
+#cr-header {
+  height:48px; display:flex; align-items:center; justify-content:space-between;
+  padding:0 20px; border-bottom:1px solid var(--border); flex-shrink:0;
+  background:rgba(6,6,8,0.98);
+}
+#cr-header .cr-title { font-size:13px; color:var(--blue); letter-spacing:2px; }
+#cr-header .cr-actions { display:flex; gap:6px; align-items:center; }
+#cr-header .cr-actions button { background:none; border:1px solid var(--border); color:var(--text-dim); padding:5px 12px; border-radius:4px; cursor:pointer; font-size:10px; font-family:'JetBrains Mono',monospace; transition:all 0.12s; }
+#cr-header .cr-actions button:hover, #cr-header .cr-actions button.active { color:var(--blue); border-color:var(--blue); }
+#cr-grid { flex:1; display:grid; gap:2px; padding:2px; }
+.cr-cell { background:#000; position:relative; overflow:hidden; cursor:pointer; border:1px solid #111; transition:border-color 0.15s; }
+.cr-cell:hover { border-color:var(--blue); }
+.cr-cell video, .cr-cell img { width:100%; height:100%; object-fit:cover; display:block; }
+.cr-cell iframe { width:100%; height:100%; border:none; pointer-events:none; }
+.cr-cell .cr-overlay { position:absolute; inset:0; background:rgba(0,0,0,0); transition:background 0.2s; }
+.cr-cell:hover .cr-overlay { background:rgba(79,172,222,0.05); }
+.cr-cell .cr-num { position:absolute; top:6px; left:6px; background:rgba(0,0,0,0.75); color:var(--blue); font-size:9px; padding:2px 6px; border-radius:2px; }
+.cr-cell .cr-name { position:absolute; bottom:0; left:0; right:0; background:linear-gradient(transparent,rgba(0,0,0,0.95)); padding:18px 8px 6px; font-size:9px; color:var(--text); }
+.cr-cell .cr-status { position:absolute; top:6px; right:6px; font-size:8px; padding:2px 5px; border-radius:2px; background:rgba(0,0,0,0.75); }
+.cr-cell .cr-empty { display:flex; align-items:center; justify-content:center; height:100%; color:var(--border2); font-size:10px; }
+
+#search-overlay {
+  position:fixed; top:54px; left:50%; transform:translateX(-50%);
+  width:600px; z-index:300; display:none;
+}
+#search-overlay.open { display:block; }
+#search-box {
+  background:rgba(6,6,8,0.98); border:1px solid var(--border2);
+  border-radius:8px; backdrop-filter:blur(20px);
+  box-shadow:0 20px 60px rgba(0,0,0,0.8);
+}
+#search-input-wrap { display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--border); }
+#search-input-wrap .si-icon { color:var(--text-dim); font-size:14px; }
+#search-main-input { flex:1; background:none; border:none; color:var(--text-bright); font-size:14px; font-family:'Inter',sans-serif; }
+#search-main-input:focus { outline:none; }
+#search-main-input::placeholder { color:var(--text-dim); }
+#search-results { max-height:400px; overflow-y:auto; }
+.sr-item { padding:10px 16px; cursor:pointer; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--border); transition:background 0.1s; }
+.sr-item:hover { background:var(--glow-blue); }
+.sr-item .sri-icon { font-size:14px; }
+.sr-item .sri-main { flex:1; }
+.sr-item .sri-title { font-size:12px; color:var(--text-bright); }
+.sr-item .sri-sub { font-size:10px; color:var(--text-dim); margin-top:2px; }
+.sr-item .sri-badge { font-size:9px; background:var(--surface2); border:1px solid var(--border); color:var(--text-dim); padding:2px 6px; border-radius:3px; }
+
+.section-title { font-size:9px; text-transform:uppercase; letter-spacing:1.5px; color:var(--text-dim); margin-bottom:8px; font-weight:500; }
+.divider { height:1px; background:var(--border); margin:10px 0; }
+.tag { display:inline-flex; align-items:center; gap:4px; background:var(--surface2); border:1px solid var(--border); border-radius:3px; padding:2px 7px; font-size:9px; color:var(--text-dim); margin:2px; cursor:pointer; transition:all 0.12s; }
+.tag:hover, .tag.active { border-color:var(--blue); color:var(--blue); background:var(--glow-blue); }
+.badge { display:inline-block; padding:1px 6px; border-radius:3px; font-size:9px; font-family:'JetBrains Mono',monospace; }
+.badge.green { background:rgba(74,173,111,0.15); color:var(--green); border:1px solid rgba(74,173,111,0.3); }
+.badge.red { background:rgba(204,68,68,0.15); color:var(--red); border:1px solid rgba(204,68,68,0.3); }
+.badge.amber { background:rgba(212,146,74,0.15); color:var(--amber); border:1px solid rgba(212,146,74,0.3); }
+.badge.blue { background:rgba(79,172,222,0.15); color:var(--blue); border:1px solid rgba(79,172,222,0.3); }
+
+#timeline-bar {
+  position:fixed; bottom:36px; left:220px; right:300px; height:0;
+  background:rgba(6,6,8,0.97); border-top:1px solid var(--border);
+  transition:height 0.3s; overflow:hidden; z-index:50;
+}
+#timeline-bar.open { height:80px; }
+#timeline-inner { padding:10px 20px; display:flex; align-items:center; gap:16px; height:100%; }
+#timeline-slider { flex:1; accent-color:var(--blue); }
+
+#threat-indicator {
+  position:fixed; top:54px; left:230px; z-index:60;
+  background:rgba(6,6,8,0.9); border:1px solid var(--border); border-radius:6px;
+  padding:6px 12px; display:flex; align-items:center; gap:8px; backdrop-filter:blur(10px);
+}
+.threat-bar { display:flex; gap:2px; }
+.threat-seg { width:12px; height:16px; border-radius:2px; background:var(--border2); }
+.threat-seg.active.l1 { background:#4aad6f; }
+.threat-seg.active.l2 { background:#8aad4a; }
+.threat-seg.active.l3 { background:#d4ad4a; }
+.threat-seg.active.l4 { background:#d47a4a; }
+.threat-seg.active.l5 { background:#cc4444; }
+
+.journal-item { background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:8px 10px; margin-bottom:6px; font-size:11px; }
+.journal-item .ji-time { color:var(--text-dim); font-size:9px; margin-bottom:3px; font-family:'JetBrains Mono',monospace; }
+.journal-item .ji-del { float:right; cursor:pointer; color:var(--text-dim); }
+.journal-item .ji-del:hover { color:var(--red); }
+</style>
+</head>
+<body>
+
+<div id="cesiumContainer"></div>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="logo">
+    <div>
+      <div class="logo-text">ARES</div>
+      <div class="logo-sub">GLOBAL OSINT PLATFORM</div>
+    </div>
+  </div>
+  <div class="status-pills">
+    <div class="status-pill" onclick="switchTab('intel')">
+      <div class="pill-dot live"></div>
+      <div><div class="pill-val" id="pill-flights">—</div><div class="pill-label">Flights</div></div>
+    </div>
+    <div class="status-pill" onclick="switchTab('intel')">
+      <div class="pill-dot live"></div>
+      <div><div class="pill-val" id="pill-vessels">—</div><div class="pill-label">Vessels</div></div>
+    </div>
+    <div class="status-pill" onclick="switchTab('intel')">
+      <div class="pill-dot live"></div>
+      <div><div class="pill-val" id="pill-quakes">—</div><div class="pill-label">Quakes</div></div>
+    </div>
+    <div class="status-pill" onclick="switchTab('intel')">
+      <div class="pill-dot live"></div>
+      <div><div class="pill-val" id="pill-fires">—</div><div class="pill-label">Fires</div></div>
+    </div>
+    <div class="status-pill" onclick="switchTab('intel')">
+      <div class="pill-dot live"></div>
+      <div><div class="pill-val" id="pill-conflicts">—</div><div class="pill-label">Conflicts</div></div>
+    </div>
+    <div class="status-pill" onclick="document.getElementById('cctv-main-toggle')?.click()">
+      <div class="pill-dot" id="pill-cctv-dot"></div>
+      <div><div class="pill-val" id="pill-cameras">—</div><div class="pill-label">Cameras</div></div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button class="top-btn" onclick="toggleSearch()">🔍 Search</button>
+    <button class="top-btn" onclick="toggleTimeline()" id="timeline-btn">⏱ Timeline</button>
+    <button class="top-btn" onclick="openControlRoom()">🖥 Control Room</button>
+    <button class="top-btn" id="nightlights-btn" onclick="toggleNightLights()">🌙 Night Lights</button>
+  </div>
+</div>
+
+<!-- SEARCH OVERLAY -->
+<div id="search-overlay">
+  <div id="search-box">
+    <div id="search-input-wrap">
+      <span class="si-icon">🔍</span>
+      <input type="text" id="search-main-input" placeholder="Search flights, vessels, cities, events, people, orgs..." autocomplete="off" />
+      <button class="top-btn" onclick="toggleSearch()">ESC</button>
+    </div>
+    <div id="search-results"></div>
+  </div>
+</div>
+
+<!-- THREAT INDICATOR -->
+<div id="threat-indicator">
+  <div style="font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;">Threat</div>
+  <div class="threat-bar">
+    <div class="threat-seg active l1" id="ts1"></div>
+    <div class="threat-seg" id="ts2"></div>
+    <div class="threat-seg" id="ts3"></div>
+    <div class="threat-seg" id="ts4"></div>
+    <div class="threat-seg" id="ts5"></div>
+  </div>
+  <div style="font-size:10px;color:var(--green);font-family:'JetBrains Mono',monospace;" id="threat-label">LOW</div>
+</div>
+
+<!-- LEFT PANEL — LAYERS -->
+<div id="left-panel">
+  <div class="panel-section">
+    <div class="panel-section-header">Air & Space</div>
+    <div class="layer-item active" data-layer="flights"><span class="li-icon">✈</span><span class="li-name">Live Flights</span><span class="li-count" id="lc-flights">—</span><div class="li-toggle"></div></div>
+    <div class="layer-item" data-layer="military"><span class="li-icon">🛡</span><span class="li-name">Military</span><span class="li-count"></span><div class="li-toggle"></div></div>
+    <div class="layer-item active" data-layer="satellites"><span class="li-icon">🛰</span><span class="li-name">Satellites</span><span class="li-count" id="lc-sats">—</span><div class="li-toggle"></div></div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-section-header">Maritime</div>
+    <div class="layer-item active" data-layer="ships"><span class="li-icon">🚢</span><span class="li-name">Vessels</span><span class="li-count" id="lc-ships">—</span><div class="li-toggle"></div></div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-section-header">Events</div>
+    <div class="layer-item active" data-layer="earthquakes"><span class="li-icon">🌋</span><span class="li-name">Earthquakes</span><span class="li-count" id="lc-quakes">—</span><div class="li-toggle"></div></div>
+    <div class="layer-item active" data-layer="fires"><span class="li-icon">🔥</span><span class="li-name">Active Fires</span><span class="li-count" id="lc-fires">—</span><div class="li-toggle"></div></div>
+    <div class="layer-item active" data-layer="conflicts"><span class="li-icon">⚔</span><span class="li-name">Conflicts</span><span class="li-count" id="lc-conflicts">—</span><div class="li-toggle"></div></div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-section-header">Environment</div>
+    <div class="layer-item" data-layer="weather"><span class="li-icon">🌧</span><span class="li-name">Weather Radar</span><span class="li-count"></span><div class="li-toggle"></div></div>
+    <div class="layer-item" data-layer="wind"><span class="li-icon">💨</span><span class="li-name">Wind Flow</span><span class="li-count"></span><div class="li-toggle"></div></div>
+    <div class="layer-item" data-layer="airquality"><span class="li-icon">🫁</span><span class="li-name">Air Quality</span><span class="li-count"></span><div class="li-toggle"></div></div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-section-header">Infrastructure</div>
+    <div class="layer-item" data-layer="cables"><span class="li-icon">🔌</span><span class="li-name">Submarine Cables</span><span class="li-count"></span><div class="li-toggle"></div></div>
+    <div class="layer-item" data-layer="nuclear"><span class="li-icon">☢</span><span class="li-name">Nuclear Plants</span><span class="li-count"></span><div class="li-toggle"></div></div>
+    <div class="layer-item" data-layer="airports"><span class="li-icon">🛫</span><span class="li-name">Airports (3k+)</span><span class="li-count"></span><div class="li-toggle"></div></div>
+    <div class="layer-item" data-layer="powerplants"><span class="li-icon">⚡</span><span class="li-name">Power Plants</span><span class="li-count"></span><div class="li-toggle"></div></div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-section-header">Intelligence</div>
+    <div class="layer-item" data-layer="gpsjam"><span class="li-icon">📡</span><span class="li-name">GPS Jamming</span><span class="li-count"></span><div class="li-toggle"></div></div>
+    <div class="layer-item" data-layer="disasters"><span class="li-icon">🚨</span><span class="li-name">GDACS Disasters</span><span class="li-count"></span><div class="li-toggle"></div></div>
+    <div class="layer-item" data-layer="spaceweather"><span class="li-icon">🌌</span><span class="li-name">Space Weather</span><span class="li-count"></span><div class="li-toggle"></div></div>
+    <div class="layer-item" data-layer="crypto"><span class="li-icon">₿</span><span class="li-name">Crypto Intel</span><span class="li-count"></span><div class="li-toggle"></div></div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-section-header">Ocean & Space</div>
+    <div class="layer-item" data-layer="ocean-buoys"><span class="li-icon">🌊</span><span class="li-name">Ocean Buoys</span><span class="li-count"></span><div class="li-toggle"></div></div>
+    <div class="layer-item" data-layer="hurricanes"><span class="li-icon">🌀</span><span class="li-name">Tropical Storms</span><span class="li-count"></span><div class="li-toggle"></div></div>
+    <div class="layer-item" data-layer="space-live"><span class="li-icon">🛸</span><span class="li-name">ISS + Launches</span><span class="li-count"></span><div class="li-toggle"></div></div>
+    <div class="layer-item" data-layer="cities"><span class="li-icon">🏙</span><span class="li-name">World Cities</span><span class="li-count"></span><div class="li-toggle"></div></div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-section-header">Surveillance</div>
+    <div class="layer-item" data-layer="cctv" id="cctv-main-toggle"><span class="li-icon">📷</span><span class="li-name">CCTV Network</span><span class="li-count" id="lc-cctv">OFF</span><div class="li-toggle"></div></div>
+  </div>
+  <div class="panel-section" style="flex:1;"></div>
+</div>
+
+<!-- RIGHT PANEL -->
+<div id="right-panel">
+  <div id="panel-tabs">
+    <div class="panel-tab active" data-tab="intel">INTEL</div>
+    <div class="panel-tab" data-tab="assistant">AI</div>
+    <div class="panel-tab" data-tab="news">NEWS</div>
+    <div class="panel-tab" data-tab="weather">WEATHER</div>
+    <div class="panel-tab" data-tab="osint">OSINT</div>
+    <div class="panel-tab" data-tab="country">COUNTRY</div>
+    <div class="panel-tab" data-tab="cctv">CCTV</div>
+    <div class="panel-tab" data-tab="radio">RADIO</div>
+    <div class="panel-tab" data-tab="journal">NOTES</div>
+  </div>
+  <div id="panel-body">
+
+    <!-- INTEL TAB -->
+    <div class="panel-view active" data-view="intel">
+      <div class="section-title">World Briefing</div>
+      <div style="font-size:11px;line-height:1.6;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px;margin-bottom:12px;min-height:60px;" id="world-briefing">Generating intelligence briefing...</div>
+      <div class="section-title">Live Stats</div>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="sc-val" id="s-flights">—</div><div class="sc-label">✈ Flights</div></div>
+        <div class="stat-card"><div class="sc-val" id="s-vessels">—</div><div class="sc-label">🚢 Vessels</div></div>
+        <div class="stat-card"><div class="sc-val" id="s-quakes">—</div><div class="sc-label">🌋 Quakes</div></div>
+        <div class="stat-card"><div class="sc-val" id="s-fires">—</div><div class="sc-label">🔥 Fires</div></div>
+        <div class="stat-card"><div class="sc-val" id="s-conflicts">—</div><div class="sc-label">⚔ Conflicts</div></div>
+        <div class="stat-card"><div class="sc-val" id="s-cameras">—</div><div class="sc-label">📷 Cameras</div></div>
+      </div>
+      <div class="section-title">Live Alert Feed</div>
+      <div id="alert-feed" style="max-height:220px;overflow-y:auto;"></div>
+    </div>
+
+    <!-- AI ASSISTANT TAB -->
+    <div class="panel-view" data-view="assistant">
+      <div class="chat-messages" id="chat-messages"></div>
+      <div class="quick-grid">
+        <button class="quick-btn" data-cmd="Full global threat assessment right now">🌍 Threat Assessment</button>
+        <button class="quick-btn" data-cmd="Show military flights and zoom to most active zone [CMD:LAYER_ON:military]">✈ Military Intel</button>
+        <button class="quick-btn" data-cmd="Earthquake analysis — where are the biggest ones [CMD:LAYER_ON:earthquakes]">🌋 Seismic Report</button>
+        <button class="quick-btn" data-cmd="Active conflict zones briefing [CMD:LAYER_ON:conflicts]">⚔ Conflict Zones</button>
+        <button class="quick-btn" data-cmd="Global wildfire situation [CMD:LAYER_ON:fires]">🔥 Wildfire Intel</button>
+        <button class="quick-btn" data-cmd="Maritime security — dark vessels, suspicious activity [CMD:LAYER_ON:ships]">🚢 Maritime Sec</button>
+        <button class="quick-btn" data-cmd="[CMD:ALL_LAYERS_OFF] Clean globe">🌐 Clean View</button>
+        <button class="quick-btn" data-cmd="[CMD:ALL_LAYERS_ON] All layers on">⚡ All Layers</button>
+        <button class="quick-btn" data-cmd="Zoom to Taiwan Strait military activity [CMD:ZOOM:23.5,120,2000000] [CMD:LAYER_ON:military]">🗺 Taiwan Strait</button>
+        <button class="quick-btn" data-cmd="Zoom to Eastern Europe conflicts [CMD:ZOOM:49,31,1500000] [CMD:LAYER_ON:conflicts]">🗺 E. Europe</button>
+        <button class="quick-btn" data-cmd="What shipping lanes have the most traffic? [CMD:LAYER_ON:ships]">🚢 Shipping Lanes</button>
+        <button class="quick-btn" data-cmd="Global cyber threat landscape and major incidents">💻 Cyber Threats</button>
+      </div>
+      <div class="field-row">
+        <input type="text" class="field-input" id="ai-input" placeholder="Ask anything or give a command..." />
+        <button class="field-btn" id="ai-send">↑</button>
+      </div>
+    </div>
+
+    <!-- NEWS TAB -->
+    <div class="panel-view" data-view="news">
+      <div class="field-row">
+        <input type="text" class="field-input" id="news-input" placeholder="Topic, country, event..." />
+        <button class="field-btn" id="news-search-btn">Search</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:10px;">
+        <span class="tag active" data-topic="breaking world news">🌍 World</span>
+        <span class="tag" data-topic="war conflict military attack">⚔ War</span>
+        <span class="tag" data-topic="earthquake disaster flood tsunami">🌋 Disaster</span>
+        <span class="tag" data-topic="economy markets inflation crisis">📈 Economy</span>
+        <span class="tag" data-topic="cyber attack hacking security breach">💻 Cyber</span>
+        <span class="tag" data-topic="nuclear weapons missile threat">☢ Nuclear</span>
+        <span class="tag" data-topic="terrorism extremism attack">💣 Terror</span>
+        <span class="tag" data-topic="space satellite launch NASA">🛰 Space</span>
+      </div>
+      <div id="news-feed">
+        <div style="color:var(--text-dim);font-size:11px;text-align:center;padding:20px;">Select a topic above</div>
+      </div>
+    </div>
+
+    <!-- WEATHER TAB -->
+    <div class="panel-view" data-view="weather">
+      <div class="field-row">
+        <input type="text" class="field-input" id="wx-input" placeholder="City, country, coordinates..." />
+        <button class="field-btn" id="wx-search-btn">Search</button>
+      </div>
+      <div id="wx-result">
+        <div style="color:var(--text-dim);font-size:11px;text-align:center;padding:20px;">Search any location worldwide</div>
+      </div>
+    </div>
+
+    <!-- OSINT TAB -->
+    <div class="panel-view" data-view="osint">
+      <div class="field-row">
+        <input type="text" class="field-input" id="osint-input" placeholder="Flight, vessel, person, org, IP, coords..." />
+        <button class="field-btn" id="osint-btn">Investigate</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:10px;">
+        <span class="tag active" id="ot-auto" data-type="auto">Auto</span>
+        <span class="tag" id="ot-flight" data-type="flight">✈ Flight</span>
+        <span class="tag" id="ot-vessel" data-type="vessel">🚢 Vessel</span>
+        <span class="tag" id="ot-location" data-type="location">📍 Location</span>
+        <span class="tag" id="ot-person" data-type="person">👤 Person</span>
+        <span class="tag" id="ot-org" data-type="org">🏢 Org</span>
+        <span class="tag" id="ot-ip" data-type="ip">🌐 IP/Domain</span>
+      </div>
+      <div id="osint-result">
+        <div style="color:var(--text-dim);font-size:11px;text-align:center;padding:20px;">Enter any target to investigate</div>
+      </div>
+    </div>
+
+    <!-- COUNTRY TAB -->
+    <div class="panel-view" data-view="country">
+      <div class="field-row">
+        <input type="text" class="field-input" id="country-input" placeholder="Country name..." />
+        <button class="field-btn" id="country-btn">Load</button>
+      </div>
+      <div id="country-result">
+        <div style="color:var(--text-dim);font-size:11px;text-align:center;padding:20px;">Or click any country on the globe</div>
+      </div>
+    </div>
+
+    <!-- CCTV TAB -->
+    <div class="panel-view" data-view="cctv">
+      <div class="field-row">
+        <input type="text" class="field-input" id="cctv-search-input" placeholder="City, region, category..." />
+        <button class="field-btn" id="cctv-search-btn">Find</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:10px;">
+        <span class="tag active" data-cctv-cat="all">All</span>
+        <span class="tag" data-cctv-cat="traffic">🚦 Traffic</span>
+        <span class="tag" data-cctv-cat="city">🏙 City</span>
+        <span class="tag" data-cctv-cat="beach">🏖 Beach</span>
+        <span class="tag" data-cctv-cat="nature">🌿 Nature</span>
+        <span class="tag" data-cctv-cat="airport">✈ Airport</span>
+        <span class="tag" data-cctv-cat="port">⚓ Port</span>
+      </div>
+      <div class="cctv-grid" id="panel-cctv-grid"></div>
+      <button class="field-btn" style="width:100%;margin-top:8px;" onclick="openControlRoom()">🖥 Open Control Room</button>
+    </div>
+
+    <!-- RADIO TAB -->
+    <div class="panel-view" data-view="radio">
+      <div class="field-row">
+        <input type="text" class="field-input" id="radio-input" placeholder="Country, genre, station name..." />
+        <button class="field-btn" id="radio-search-btn">Search</button>
+      </div>
+      <div id="radio-player" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;margin-bottom:10px;display:none;">
+        <div style="font-size:11px;color:var(--blue);margin-bottom:8px;" id="radio-now">— Nothing playing —</div>
+        <audio id="radio-audio" controls style="width:100%;height:32px;"></audio>
+      </div>
+      <div id="radio-list"></div>
+    </div>
+
+    <!-- NOTES / JOURNAL TAB (logic lives in ares-extras-3.js) -->
+    <div class="panel-view" data-view="journal">
+      <div class="field-row">
+        <input type="text" class="field-input" id="journal-input" placeholder="Add an analyst note..." />
+        <button class="field-btn" id="journal-add-btn">Add</button>
+      </div>
+      <div id="journal-list">
+        <div style="color:var(--text-dim);font-size:11px;text-align:center;padding:20px;">No notes yet</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- TIMELINE -->
+<div id="timeline-bar">
+  <div id="timeline-inner">
+    <span style="font-size:10px;color:var(--text-dim);">TIMELINE</span>
+    <input type="range" id="timeline-slider" min="0" max="100" value="100" style="flex:1;" />
+    <span style="font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--blue);" id="timeline-label">LIVE</span>
+    <button class="bb-btn" onclick="document.getElementById('timeline-slider').value=100;document.getElementById('timeline-label').textContent='LIVE'">LIVE</button>
+  </div>
+</div>
+
+<!-- BOTTOM BAR -->
+<div id="bottombar">
+  <div class="bb-section">
+    <span class="bb-label">Shader</span>
+    <button class="bb-btn" id="shader-prev">◀</button>
+    <span class="bb-shader-label" id="shader-label">Normal</span>
+    <button class="bb-btn" id="shader-next">▶</button>
+    <span style="font-size:9px;color:var(--text-dim);">S</span>
+  </div>
+  <div class="bb-section">
+    <span id="bb-time" style="font-size:10px;color:var(--text-dim);font-family:'JetBrains Mono',monospace;"></span>
+    <span id="bb-coords" style="font-size:9px;color:var(--text-dim);font-family:'JetBrains Mono',monospace;"></span>
+  </div>
+</div>
+
+<!-- CONTROL ROOM -->
+<div id="control-room">
+  <div id="cr-header">
+    <div class="cr-title">◆ ARES CONTROL ROOM</div>
+    <div class="cr-actions">
+      <span style="font-size:10px;color:var(--text-dim);" id="cr-count">0 feeds</span>
+      <button onclick="setCRLayout(2)" id="crl-2">2×2</button>
+      <button onclick="setCRLayout(3)" id="crl-3" class="active">3×3</button>
+      <button onclick="setCRLayout(4)" id="crl-4">4×4</button>
+      <button onclick="crPage(-1)">◀ Prev</button>
+      <span style="font-size:10px;color:var(--text-dim);" id="cr-page">Page 1</span>
+      <button onclick="crPage(1)">Next ▶</button>
+      <button onclick="closeControlRoom()" style="border-color:var(--red);color:var(--red);">✕ Close</button>
+    </div>
+  </div>
+  <div id="cr-grid"></div>
+</div>
+
+<script type="module" src="./globe.js"></script>
+<script type="module" src="./flights.js"></script>
+<script type="module" src="./ships.js"></script>
+<script type="module" src="./satellites.js"></script>
+<script type="module" src="./earthquakes.js"></script>
+<script type="module" src="./fires.js"></script>
+<script type="module" src="./conflict-layer.js"></script>
+<script type="module" src="./weather-layer.js"></script>
+<script type="module" src="./wind-layer.js"></script>
+<script type="module" src="./airquality-layer.js"></script>
+<script type="module" src="./cctv-layer.js"></script>
+<script type="module" src="./country-panel.js"></script>
+<script type="module" src="./shaders.js"></script>
+<script type="module" src="./ui.js"></script>
+<script type="module" src="./gemini-dashboard.js"></script>
+<script type="module" src="./icons.js"></script>
+<script type="module" src="./travel-agent.js"></script>
+<script type="module" src="./voice-ai.js"></script>
+<script type="module" src="./infrastructure-layer.js"></script>
+<script type="module" src="./space-layer.js"></script>
+<script type="module" src="./ocean-layer.js"></script>
+<script type="module" src="./crypto-intel.js"></script>
+<script type="module" src="./population-layer.js"></script>
+<script type="module" src="./ares-extras.js"></script>
+<script type="module" src="./ares-extras-2.js"></script>
+<script type="module" src="./ares-extras-3.js"></script>
+<script type="module" src="./ares-extras-4.js"></script>
+<script type="module" src="./ares-extras-5.js"></script>
+<script type="module" src="./ares-extras-6.js"></script>
+<script type="module" src="./ares-extras-7.js"></script>
+<script type="module" src="./ares-tools.js"></script>
+<script type="module" src="./geofence.js"></script>
+<script type="module" src="./boot.js"></script>
+</body>
+</html>

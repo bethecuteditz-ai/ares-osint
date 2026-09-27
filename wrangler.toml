@@ -1,0 +1,25 @@
+name = "ares-worker"
+main = "worker.js"
+compatibility_date = "2026-01-15"
+
+[[durable_objects.bindings]]
+name = "FLIGHT_POLLER"
+class_name = "FlightPoller"
+
+[[durable_objects.bindings]]
+name = "LIGHTNING_RELAY"
+class_name = "LightningRelay"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["FlightPoller"]
+
+[[migrations]]
+tag = "v2"
+new_classes = ["LightningRelay"]
+
+[vars]
+ENVIRONMENT = "production"
+
+[observability]
+enabled = true
