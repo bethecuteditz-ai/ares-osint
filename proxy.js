@@ -18,7 +18,7 @@ async function safeFetch(urlString, hopsLeft) {
 
   const res = await fetch(target.toString(), {
     method: 'GET',
-    redirect: 'manual', // redirects are re-validated manually below, not auto-followed
+    redirect: 'manual',
     headers: { 'User-Agent': 'ARES-Proxy/1.0 (+https://your-deployment-domain.example)' },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
@@ -27,8 +27,8 @@ async function safeFetch(urlString, hopsLeft) {
     if (hopsLeft <= 0) throw new Error('Too many redirects');
     const location = res.headers.get('location');
     if (!location) throw new Error('Redirect with no Location header');
-    const next = new URL(location, target); // resolves relative redirects correctly
-    return safeFetch(next.toString(), hopsLeft - 1); // re-runs every check above on the redirect target
+    const next = new URL(location, target);
+    return safeFetch(next.toString(), hopsLeft - 1);
   }
   return res;
 }
@@ -56,7 +56,6 @@ export default async function handler(req, res) {
   try {
     upstream = await safeFetch(target, MAX_REDIRECTS);
   } catch (err) {
-    // Deliberately generic — don't echo internal error detail (host resolution, etc.) to the client.
     res.status(400).json({ error: 'Request rejected: ' + err.message });
     return;
   }
@@ -72,7 +71,6 @@ export default async function handler(req, res) {
   const declaredLen = Number(upstream.headers.get('content-length') || 0);
   if (declaredLen > MAX_RESPONSE_BYTES) { res.status(413).json({ error: 'Upstream response too large' }); return; }
 
-  // Stream with a hard cap even when content-length is absent or lied about.
   const reader = upstream.body?.getReader();
   const chunks = [];
   let total = 0;
@@ -87,8 +85,14 @@ export default async function handler(req, res) {
   }
   const body = Buffer.concat(chunks.map(c => Buffer.from(c)));
 
-  // Only pass through what's needed — no Set-Cookie, no upstream auth headers, nothing else.
   res.setHeader('Content-Type', contentType || 'application/octet-stream');
   res.setHeader('Cache-Control', 'public, max-age=60');
   res.status(200).send(body);
 }
+```[cite: 2]
+
+Once you ensure this file is placed at **`api/proxy.js`**, push the update to GitHub with:
+```bash
+git add .
+git commit -m "fix: move proxy to api folder matching vercel config"
+git push origin main
