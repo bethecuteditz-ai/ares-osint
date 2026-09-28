@@ -881,7 +881,7 @@ let lastHover = 0;
 const hoverHandler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
 hoverHandler.setInputAction(m => {
   const now = performance.now();
-  if (now - lastHover < 50) return;
+  if (now - lastHover < 150) return;
   lastHover = now;
   const picked = viewer.scene.pick(m.endPosition);
   const label = Cesium.defined(picked) ? labelFor(picked) : null;

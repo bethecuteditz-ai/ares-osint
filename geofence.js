@@ -144,7 +144,7 @@ function updatePreview() {
   previewEnt = viewer.entities.add({ id: 'geofence-draft-line', polyline: { positions, width: 2, material: Cesium.Color.CYAN.withAlpha(0.7) } });
 }
 
-function cancelDrawing() {
+function cancelDrawing() {  window._aresDrawing = false;
   drawMode = false;
   ptEnts.forEach(e => viewer.entities.remove(e)); ptEnts = [];
   if (previewEnt) viewer.entities.remove(previewEnt); previewEnt = null;
@@ -192,6 +192,7 @@ registerSection('geofence', '🚧 Geofencing');
 addTool('geofence', '✏️ Draw New Geofence', 'Left-click to place vertices, right-click to finish, Esc to cancel', () => {
   cancelDrawing();
   drawMode = true;
+  window._aresDrawing = true;
   toastGF('Left-click to place vertices, right-click when done (Esc cancels)');
 });
 addTool('geofence', '📋 Manage Geofences', 'List and delete your geofences', manageGeofences);
